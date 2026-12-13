@@ -6,9 +6,9 @@
   "author": "CartIQ <oss@cartiq.net>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cartiq-ai/citation-tracker.git"
+    "url": "git+https://github.com/cartiq-ai/cartiq-citation-tracker.git"
   },
-  "homepage": "https://github.com/cartiq-ai/citation-tracker#readme",
+  "homepage": "https://github.com/cartiq-ai/cartiq-citation-tracker#readme",
   "keywords": [
     "ai-search",
     "citations",

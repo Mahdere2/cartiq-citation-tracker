@@ -25,7 +25,7 @@ Which domains do AI answer engines cite when people ask about your topic? `citat
 ## Install
 
 ```sh
-git clone https://github.com/cartiq-ai/citation-tracker
+git clone https://github.com/cartiq-ai/cartiq-citation-tracker
 cd citation-tracker
 npm install          # also builds dist/
 npx citation-tracker --help    # or: npm link, then citation-tracker --help
@@ -34,7 +34,7 @@ npx citation-tracker --help    # or: npm link, then citation-tracker --help
 Or run it straight from GitHub without cloning:
 
 ```sh
-npx github:cartiq-ai/citation-tracker --help
+npx github:cartiq-ai/cartiq-citation-tracker --help
 ```
 
 ## Start Chrome
