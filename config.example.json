@@ -1,0 +1,13 @@
+{
+  "targets": ["example.com", "example.org"],
+  "engines": ["google-aio", "bing-copilot", "perplexity"],
+  "queries": [
+    "best wireless earbuds",
+    { "query": "best running shoes for flat feet", "tags": { "topic": "footwear" } },
+    { "query": "how to descale an espresso machine", "tags": { "topic": "kitchen", "intent": "how-to" } },
+    { "query": "is a robot vacuum worth it", "tags": { "topic": "home" }, "engines": ["perplexity"] }
+  ],
+  "cdp": { "endpoint": "http://127.0.0.1:9222" },
+  "rateLimit": { "delayMs": 20000, "jitterMs": 10000, "maxLookupsPerRun": 50 },
+  "output": { "dir": "./citation-data", "answerChars": 500, "maxCitations": 15 }
+}

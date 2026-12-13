@@ -1,0 +1,52 @@
+{
+  "name": "citation-tracker",
+  "version": "0.1.0",
+  "description": "Track which domains AI answer engines cite for your queries, using Chrome DevTools Protocol against a browser you launch yourself.",
+  "license": "MIT",
+  "author": "CartIQ <oss@cartiq.net>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cartiq-ai/citation-tracker.git"
+  },
+  "homepage": "https://github.com/cartiq-ai/citation-tracker#readme",
+  "keywords": [
+    "ai-search",
+    "citations",
+    "generative-engine-optimization",
+    "seo",
+    "cdp",
+    "chrome-devtools-protocol"
+  ],
+  "type": "module",
+  "bin": {
+    "citation-tracker": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "config.example.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^28.0.3",
+    "@types/node": "^20.19.43",
+    "@types/ws": "^8.18.2",
+    "jsdom": "^29.1.1",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  }
+}

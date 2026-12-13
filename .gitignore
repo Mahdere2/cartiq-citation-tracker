@@ -1,0 +1,9 @@
+node_modules/
+dist/
+citation-data/
+*.jsonl
+*.csv
+!test/fixtures/**
+config.json
+.chrome-profile/
+coverage/
