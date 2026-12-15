@@ -45,7 +45,7 @@
     "@types/node": "^20.19.43",
     "@types/ws": "^8.18.2",
     "jsdom": "^29.1.1",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vite": "^7.3.8",
     "vitest": "^4.1.12"
   }
