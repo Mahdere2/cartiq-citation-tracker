@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** citation-tracker: which domains do AI answer engines cite for your queries? */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { CdpClient } from "./cdp.js";
 import { ConfigError, loadConfig } from "./config.js";
@@ -30,6 +31,8 @@ Commands:
            adds configured targets that were never cited
   csv      convert JSONL to CSV, one row per cited URL
   engines  list supported engines
+
+For report and csv, repeat --input or use --input "citation-data/*.jsonl".
 `;
 
 function fail(message: string): never {
@@ -46,9 +49,37 @@ function engineFilter(value: string | undefined): EngineId[] | undefined {
   });
 }
 
+// A shell may pass several filenames for a single --input *.jsonl. Keep the
+// order of repeated flags, since the last record for a lookup wins.
+function inputArgs(args: string[]): string[] {
+  const result: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    result.push(arg);
+    if ((arg === "--input" || arg === "-i") && args[i + 1]?.endsWith(".jsonl")) {
+      result.push(args[++i]!);
+      while (args[i + 1]?.endsWith(".jsonl") && !args[i + 1]!.startsWith("-")) result.push("--input", args[++i]!);
+    }
+  }
+  return result;
+}
+
+// Windows and quoted patterns arrive literally. Only expand the documented
+// filename pattern, never wildcards in directory names.
+function inputFiles(path: string): string[] {
+  if (basename(path) !== "*.jsonl") return [path];
+  const dir = dirname(path);
+  const files = readdirSync(dir, { withFileTypes: true })
+    .filter((f) => f.isFile() && !f.name.startsWith(".") && f.name.endsWith(".jsonl"))
+    .map((f) => join(dir, f.name))
+    .sort();
+  if (!files.length) fail(`no files match ${path}`);
+  return files;
+}
+
 function readInputs(inputs: string[] | undefined) {
   if (!inputs?.length) fail("--input <file.jsonl> is required");
-  return latestPerLookup(inputs.flatMap((p) => parseJsonl(readFileSync(p, "utf8"))));
+  return latestPerLookup(inputs.flatMap(inputFiles).flatMap((p) => parseJsonl(readFileSync(p, "utf8"))));
 }
 
 function emit(text: string, out: string | undefined) {
@@ -68,7 +99,7 @@ async function main(argv: string[]): Promise<void> {
   }
 
   const { values } = parseArgs({
-    args: rest,
+    args: command === "report" || command === "csv" ? inputArgs(rest) : rest,
     options: {
       config: { type: "string", short: "c" },
       engines: { type: "string" },
