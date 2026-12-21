@@ -65,6 +65,73 @@ describe("summarize", () => {
     expect(summarize(records, { targets: ["example.net"] }).targets).toEqual(["example.com", "example.net"]);
   });
 
+  it("only adds a tag breakdown when requested", () => {
+    expect(s).not.toHaveProperty("byTag");
+    expect(renderMarkdown(s)).not.toContain("## By tag");
+    expect(summarize([], { byTag: "topic" }).byTag).toEqual({ key: "topic", groups: [] });
+  });
+
+  it("groups the latest lookups and counts each target once per lookup, excluding errors and classic results", () => {
+    const topic = { topic: "audio" };
+    const report = summarize(
+      [
+        rec({ query: "a", tags: { topic: "old" }, error: "retry" }),
+        rec({ query: "a", tags: topic, targets_cited: ["example.com", "example.com"] }),
+        rec({ query: "b", tags: topic, answer_found: false, targets_in_results: ["example.com"] }),
+        rec({ query: "c", tags: topic, error: "timeout" }),
+        rec({ query: "d", tags: { language: "en" } }),
+      ],
+      { byTag: "topic", targets: ["example.com", "example.net"] },
+    );
+    expect(report.byTag).toEqual({
+      key: "topic",
+      groups: [
+        {
+          value: "audio", missing: false, lookups: 3, ok: 2, answers: 1, answerRate: 0.5,
+          targetCited: { "example.com": 1, "example.net": 0 },
+        },
+        {
+          value: "(none)", missing: true, lookups: 1, ok: 1, answers: 1, answerRate: 1,
+          targetCited: { "example.com": 0, "example.net": 0 },
+        },
+      ],
+    });
+    expect(renderMarkdown(report)).toContain("| audio | 3 | 2 | 50% | 1 | 0 |");
+  });
+
+  it("keeps citation totals consistent when an extractor finds sources but no answer text", () => {
+    const report = summarize([
+      rec({
+        answer_found: false,
+        citations: [cite("answer", "example.org", "example.org")],
+        targets_cited: ["example.org"],
+      }),
+    ], { byTag: "topic" });
+    const group = report.byTag!.groups[0]!;
+    expect(group.answerRate).toBe(0);
+    expect(group.targetCited["example.org"]).toBe(1);
+    expect(group.targetCited["example.org"]).toBe(report.targetCited["example.org"]?.perplexity);
+  });
+
+  it("escapes tag cells, separates a literal (none) and uses a null rate if all lookups failed", () => {
+    const report = summarize([
+      rec({ query: "a", tags: { topic: "a | b\nc" }, error: "timeout" }),
+      rec({ query: "b", tags: { topic: "(none)" } }),
+      rec({ query: "c", answer_found: false }),
+    ], { byTag: "topic" });
+    expect(report.byTag?.groups).toHaveLength(3);
+    expect(report.byTag?.groups.find((g) => g.value === "a | b\nc")?.answerRate).toBeNull();
+    const md = renderMarkdown(report);
+    expect(md).toContain("| a \\| b c | 1 | 0 | — |");
+    expect(md).toContain('| "(none)" | 1 | 1 | 100% |');
+    expect(md).toContain("| (none) | 1 | 1 | 0% |");
+  });
+
+  it("does not treat inherited object properties as tags", () => {
+    const group = summarize([rec({})], { byTag: "constructor" }).byTag?.groups[0];
+    expect(group).toMatchObject({ value: "(none)", missing: true });
+  });
+
   it("renders Markdown with escaped table cells", () => {
     const md = renderMarkdown(s);
     expect(md).toContain("# AI citation report");
