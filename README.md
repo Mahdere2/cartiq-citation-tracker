@@ -100,9 +100,22 @@ A run skips lookups already recorded successfully today, so you can stop it (Ctr
 
 ```sh
 citation-tracker report --input citation-data/2026-01-15.jsonl --config my-config.json
+citation-tracker report --input citation-data/2026-01-15.jsonl --by-tag topic
 citation-tracker report --input citation-data/*.jsonl --format json --out summary.json
 citation-tracker csv --input citation-data/2026-01-15.jsonl --out citations.csv
 ```
+
+Use `--by-tag topic` to compare queries tagged with values such as `audio` and `coffee`.
+The extra table shows total and successful lookups and the percentage of successful
+lookups with a detected answer. A retry replaces the earlier lookup. As in the Targets
+table, each target counts once per successful lookup with a citation, even if the
+extractor found source links but could not detect the answer text. Classic results
+are excluded.
+
+Missing tags appear as `(none)`. With `--format json`, `byTag.key` names the tag and
+`byTag.groups` contains one row per value. Each row includes `missing`, `targetCited`
+and an `answerRate` between 0 and 1. If every lookup in a group failed, the rate is
+`null` in JSON and a dash in Markdown.
 
 ## Output
 
