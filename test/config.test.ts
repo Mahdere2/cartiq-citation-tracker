@@ -8,11 +8,12 @@ const minimal = { targets: ["example.com"], queries: ["best wireless earbuds"] }
 describe("parseConfig", () => {
   it("accepts the shipped example", () => {
     const raw = JSON.parse(readFileSync(join(import.meta.dirname, "..", "config.example.json"), "utf8"));
-    const c = parseConfig(raw, "/work");
+    const base = join(import.meta.dirname, "example config");
+    const c = parseConfig(raw, base);
     expect(c.targets).toEqual(["example.com", "example.org"]);
     expect(c.queries).toHaveLength(4);
     expect(c.queries[3]?.engines).toEqual(["perplexity"]);
-    expect(c.output.dir).toBe("/work/citation-data");
+    expect(c.output.dir).toBe(join(base, "citation-data"));
   });
 
   it("fills defaults and normalises strings", () => {
