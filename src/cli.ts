@@ -19,7 +19,7 @@ section of the README before running it.
 
 Usage:
   citation-tracker run --config <file> [--engines a,b] [--max-lookups n] [--dry-run]
-  citation-tracker report --input <file.jsonl> [--input ...] [--config <file>] [--format md|json] [--out <file>]
+  citation-tracker report --input <file.jsonl> [--input ...] [--config <file>] [--by-tag <key>] [--format md|json] [--out <file>]
   citation-tracker csv --input <file.jsonl> [--input ...] [--out <file>]
   citation-tracker engines
 
@@ -27,7 +27,8 @@ Commands:
   run      run every (query, engine) lookup not yet done today; appends to
            <output.dir>/<date>.jsonl and rewrites <date>.csv
   report   summarise one or more JSONL files (Markdown by default); --config
-           adds configured targets that were never cited
+           adds configured targets that were never cited. Use --by-tag <key>
+           to break down answer rates and target citations by query tag
   csv      convert JSONL to CSV, one row per cited URL
   engines  list supported engines
 `;
@@ -76,10 +77,15 @@ async function main(argv: string[]): Promise<void> {
       "dry-run": { type: "boolean" },
       input: { type: "string", short: "i", multiple: true },
       format: { type: "string" },
+      "by-tag": { type: "string" },
       out: { type: "string", short: "o" },
     },
     allowPositionals: false,
   });
+
+  const byTag = values["by-tag"];
+  if (byTag !== undefined && command !== "report") fail("--by-tag is only available for report");
+  if (byTag !== undefined && !byTag.trim()) fail("--by-tag requires a non-empty key");
 
   switch (command) {
     case "run": {
@@ -115,7 +121,7 @@ async function main(argv: string[]): Promise<void> {
     case "report": {
       const records = readInputs(values.input);
       const targets = values.config ? loadConfig(values.config).targets : [];
-      const summary = summarize(records, { targets });
+      const summary = summarize(records, { targets, byTag });
       const format = values.format ?? "md";
       if (format === "json") emit(JSON.stringify(summary, null, 2) + "\n", values.out);
       else if (format === "md") emit(renderMarkdown(summary), values.out);

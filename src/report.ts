@@ -13,6 +13,19 @@ export interface EngineSummary {
   avgLatencyMs: number;
 }
 
+export interface TagGroup {
+  value: string;
+  /** Distinguish a missing tag from the literal string "(none)". */
+  missing: boolean;
+  lookups: number;
+  ok: number;
+  answers: number;
+  /** Fraction of successful lookups with an answer, or null if all failed. */
+  answerRate: number | null;
+  /** Successful lookups citing each target, matching the overall target counts. */
+  targetCited: Record<string, number>;
+}
+
 export interface Summary {
   lookups: number;
   ok: number;
@@ -20,6 +33,7 @@ export interface Summary {
   dates: string[];
   targets: string[];
   engines: EngineSummary[];
+  byTag?: { key: string; groups: TagGroup[] };
   /** target -> engine -> lookups where the AI answer cited it */
   targetCited: Record<string, Record<string, number>>;
   /** target -> engine -> lookups where it appeared in classic results */
@@ -33,7 +47,36 @@ export interface Summary {
 
 const round = (n: number, places = 1) => Math.round(n * 10 ** places) / 10 ** places;
 
-export function summarize(input: readonly LookupRecord[], opts: { targets?: readonly string[]; top?: number } = {}): Summary {
+function groupByTag(records: readonly LookupRecord[], key: string, targets: readonly string[]): TagGroup[] {
+  const buckets = new Map<string | undefined, LookupRecord[]>();
+  for (const r of records) {
+    const tag = r.tags && Object.hasOwn(r.tags, key) ? r.tags[key] : undefined;
+    const value = typeof tag === "string" ? tag : undefined;
+    const bucket = buckets.get(value);
+    if (bucket) bucket.push(r);
+    else buckets.set(value, [r]);
+  }
+  return [...buckets]
+    .map(([value, rows]) => {
+      const ok = rows.filter((r) => !r.error);
+      const answers = ok.filter((r) => r.answer_found).length;
+      return {
+        value: value ?? "(none)",
+        missing: value === undefined,
+        lookups: rows.length,
+        ok: ok.length,
+        answers,
+        answerRate: ok.length ? answers / ok.length : null,
+        targetCited: Object.fromEntries(targets.map((t) => [t, ok.filter((r) => r.targets_cited.includes(t)).length])),
+      };
+    })
+    .sort((a, b) => Number(a.missing) - Number(b.missing) || a.value.localeCompare(b.value));
+}
+
+export function summarize(
+  input: readonly LookupRecord[],
+  opts: { targets?: readonly string[]; top?: number; byTag?: string } = {},
+): Summary {
   const records = latestPerLookup(input);
   const ok = records.filter((r) => !r.error);
   const engines = [...new Set(records.map((r) => r.engine))].sort();
@@ -105,7 +148,7 @@ export function summarize(input: readonly LookupRecord[], opts: { targets?: read
     return { query, cells };
   });
 
-  return {
+  const summary: Summary = {
     lookups: records.length,
     ok: ok.length,
     errors: records.length - ok.length,
@@ -118,6 +161,8 @@ export function summarize(input: readonly LookupRecord[], opts: { targets?: read
     matrix,
     failures: records.filter((r) => r.error).map((r) => ({ engine: r.engine, query: r.query, error: r.error ?? "" })),
   };
+  if (opts.byTag !== undefined) summary.byTag = { key: opts.byTag, groups: groupByTag(records, opts.byTag, targets) };
+  return summary;
 }
 
 const md = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
@@ -139,6 +184,20 @@ export function renderMarkdown(s: Summary): string {
     );
   }
   out.push("");
+
+  if (s.byTag) {
+    out.push("## By tag", "");
+    out.push("Answer rate uses successful lookups. Target columns count successful lookups with a citation to that target.", "");
+    const columns = [md(s.byTag.key), "lookups", "ok", "answer rate", ...s.targets.map(md)];
+    out.push(`| ${columns.join(" | ")} |`, `|${columns.map(() => "---").join("|")}|`);
+    for (const g of s.byTag.groups) {
+      const value = !g.missing && g.value === "(none)" ? '"(none)"' : md(g.value);
+      const rate = g.answerRate === null ? "—" : `${round(g.answerRate * 100)}%`;
+      const cells = [value, g.lookups, g.ok, rate, ...s.targets.map((t) => g.targetCited[t])];
+      out.push(`| ${cells.join(" | ")} |`);
+    }
+    out.push("");
+  }
 
   if (s.targets.length) {
     const engines = s.engines.map((e) => e.engine);
